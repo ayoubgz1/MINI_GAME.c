@@ -1,0 +1,447 @@
+
+
+Type player = record
+    number : integer
+    name : string
+    age : integer
+End record
+
+Type queueRecord = record
+    p : player
+    next : ^queueRecord
+End record
+
+Type queue = record
+    head : ^queueRecord
+    tail : ^queueRecord
+End record
+
+Type stackRecord = record
+    priority : integer
+    q : queue
+    next : ^stackRecord
+End record
+
+Type stack = ^stackRecord  
+
+Type playerStates = record
+    numberOfwins : integer
+    winStreak : integer
+    numberOfLoses : integer
+    loseStreak : integer
+    eliminated : boolean
+End record
+
+
+Procedure InitQueue(Var q : queue)
+    q.head <- Nil
+    q.tail <- Nil
+End Procedure
+
+Procedure Enqueue(Var q : queue, p : player)
+    Var cell : ^queueRecord
+    Allocate(cell)
+    
+    cell^.p <- p
+    cell^.next <- Nil
+
+    If q.head = Nil Then
+        q.head <- cell
+        q.tail <- cell
+    Else
+        q.tail^.next <- cell
+        q.tail <- cell
+    End If
+End Procedure
+
+Procedure Dequeue(Var q : queue, Var p : player)
+    Var tmp : ^queueRecord
+    If q.head = Nil Then
+        Return     End If
+
+    tmp <- q.head
+    p <- tmp^.p
+    q.head <- q.head^.next
+
+    If q.head = Nil Then
+        q.tail <- Nil
+    End If
+
+    Free(tmp)
+End Procedure
+
+Function IsEmptyQueue(q : queue) : boolean
+    Return (q.head = Nil)
+End Function
+
+
+Procedure Push(Var s : stack)
+    Var cell : ^stackRecord
+    Allocate(cell)
+    InitQueue(cell^.q)
+
+    If s = Nil Then
+        cell^.priority <- 3
+        cell^.next <- Nil
+    Else
+        cell^.priority <- s^.priority - 1
+        cell^.next <- s
+    End If
+    s <- cell
+End Procedure
+
+Procedure InitStack(Var s : stack)
+    s <- Nil
+    For i <- 0 To 2 Do
+        Push(s)
+    End For
+End Procedure
+
+Function GetF1(s : stack) : ^queue
+    If s <> Nil AND s^.priority = 1 Then
+        Return ^(s^.q)
+    End If
+    Return Nil
+End Function
+
+Function GetF(s : stack) : ^queue
+    Var temp : stack
+    temp <- s
+    While temp <> Nil Do
+        If temp^.priority = 2 Then
+            Return ^(temp^.q)
+        End If
+        temp <- temp^.next
+    End While
+    Return Nil
+End Function
+
+Function GetF3(s : stack) : ^queue
+    Var temp : stack
+    temp <- s
+    While temp <> Nil Do
+        If temp^.priority = 3 Then
+            Return ^(temp^.q)
+        End If
+        temp <- temp^.next
+    End While
+    Return Nil
+End Function
+
+
+Procedure PrintQueueContent(qPtr : ^queue)
+    If qPtr = Nil OR qPtr^.head = Nil Then
+        Write("[ Empty ]")
+        Return
+    End If
+    
+    Var temp : ^queueRecord
+    temp <- qPtr^.head
+    Write("[ ")
+    While temp <> Nil Do
+        Write(temp^.p.name, " | ")
+        temp <- temp^.next
+    End While
+    Write("]")
+End Procedure
+
+Procedure PrintAllQueues(s : stack, lp : queue, lg : queue)
+    Write("\n----- Queue Status -----\n")
+    Write("F1 (High Priority): ")
+    PrintQueueContent(GetF1(s))
+    Write("\n")
+    
+    Write("F  (Normal)       : ")
+    PrintQueueContent(GetF(s))
+    Write("\n")
+    
+    Write("F3 (Low Priority) : ")
+    PrintQueueContent(GetF3(s))
+    Write("\n")
+    
+    Write("LP (Losers)       : ")
+    PrintQueueContent(^lp)
+    Write("\n")
+    
+    Write("LG (Legends)      : ")
+    PrintQueueContent(^lg)
+    Write("\n------------------------\n")
+End Procedure
+
+
+Function SumDigit(number : integer) : integer
+    Var sum : integer <- 0
+    While number > 0 Do
+        sum <- sum + (number Mod 10)
+        number <- number Div 10
+    End While
+    Return sum
+End Function
+
+Function IsMultipleOfFive(sum : integer) : boolean
+    Return (sum Mod 5 = 0)
+End Function
+
+Function GenerateRandomIntegerValue() : integer
+    Return Random(0, 999)
+End Function
+
+Function GCD(a : integer, b : integer) : integer
+    If a = 0 Then
+        Return b
+    Else
+        Return GCD(b Mod a, a)
+    End If
+End Function
+
+Function SelectPlayer(s : stack, Var p : player) : boolean
+    Var tempS : stack
+    tempS <- s
+    While tempS <> Nil Do
+        If NOT IsEmptyQueue(tempS^.q) Then
+            Dequeue(tempS^.q, p)
+            Return True
+        End If
+        tempS <- tempS^.next
+    End While
+    Return False
+End Function
+
+Function IsDigitOfNumber(a : integer, b : integer, gcdVal : integer) : integer
+    While gcdVal <> 0 Do
+        Var tmpA, tmpB, tmpgcd : integer
+        tmpA <- a
+        tmpB <- b
+        tmpgcd <- gcdVal Mod 10
+
+        While tmpA <> 0 Do
+            If (tmpA Mod 10) = tmpgcd Then Return 1
+            tmpA <- tmpA Div 10
+        End While
+
+        While tmpB <> 0 Do
+            If (tmpB Mod 10) = tmpgcd Then Return 1
+            tmpB <- tmpB Div 10
+        End While
+        
+        gcdVal <- gcdVal Div 10
+    End While
+    Return 0
+End Function
+
+
+Procedure GameRound(s : stack, Var lp : queue, Var lg : queue, Var winner : player, roundnumb : integer, stats : ^playerStates, n : integer)
+    Var mood, score1, score2, turn : integer
+    Var p1, p2 : player
+    Var found1, found2 : boolean
+    Var destQ : ^queue
+    Var roundWinner, roundLoser : ^player
+    Var winID, loseID : integer
+
+    If roundnumb < 3 * n Then
+        mood <- 1
+    Else
+        mood <- 2
+    End If
+
+    score1 <- 0
+    score2 <- 0
+    turn <- 0
+
+    If winner.number = -1 Then
+        found1 <- SelectPlayer(s, p1)
+        found2 <- SelectPlayer(s, p2)
+    Else
+        p1 <- winner
+        found2 <- SelectPlayer(s, p2)
+        found1 <- True
+    End If
+
+    If NOT found1 OR NOT found2 Then
+        If found1 AND NOT found2 Then
+             Enqueue(GetF(s)^, p1) 
+             winner.number <- -1
+        End If
+        Write("Not enough players to play a round. STOPPING.\n")
+        winner.number <- -99
+        Return
+    End If
+
+    Write("\n--- Round ", roundnumb, " ---\n")
+    Write("Match: ", p1.name, " VS ", p2.name, " \n")
+
+    If mood = 1 Then // Strategy 1: Sum Digits
+        Write("Strategy: Sum Digits multiple of 5\n")
+        While Abs(score1 - score2) < 3 AND turn < 12 Do
+            turn <- turn + 1
+            Var sum1, sum2 : integer
+            sum1 <- SumDigit(GenerateRandomIntegerValue())
+            sum2 <- SumDigit(GenerateRandomIntegerValue())
+            If IsMultipleOfFive(sum1) Then score1 <- score1 + 1
+            If IsMultipleOfFive(sum2) Then score2 <- score2 + 1
+        End While
+    End If
+
+    If mood = 2 Then // Strategy 2: GCD Digits
+        Write("Strategy: GCD Digits\n")
+        While Abs(score1 - score2) < 3 AND turn < 16 Do
+            turn <- turn + 1
+            Var a, b : integer
+            a <- GenerateRandomIntegerValue()
+            b <- GenerateRandomIntegerValue()
+            score1 <- score1 + IsDigitOfNumber(a, b, GCD(a, b))
+
+            a <- GenerateRandomIntegerValue()
+            b <- GenerateRandomIntegerValue()
+            score2 <- score2 + IsDigitOfNumber(a, b, GCD(a, b))
+        End While
+    End If
+
+    Write("Final Score: ", p1.name, " (", score1, ") - ", p2.name, " (", score2, ")\n")
+
+    If score1 = score2 Then
+        Write("Result: Draw! Both return to Queue F.\n")
+        winner.number <- -1
+        destQ <- GetF(s)
+        Enqueue(destQ^, p1)
+        Enqueue(destQ^, p2)
+        PrintAllQueues(s, lp, lg)
+        Return
+    End If
+
+    If score1 > score2 Then
+        roundWinner <- ^p1
+        roundLoser <- ^p2
+    Else
+        roundWinner <- ^p2
+        roundLoser <- ^p1
+    End If
+
+    Write("Winner: ", roundWinner^.name, "\n")
+    winner <- roundWinner
+    winID <- roundWinner^.number - 1
+    loseID <- roundLoser^.number - 1
+
+    stats[winID].numberOfwins <- stats[winID].numberOfwins + 1
+    stats[winID].winStreak <- stats[winID].winStreak + 1
+    stats[winID].loseStreak <- 0
+
+    If stats[winID].numberOfwins >= 5 OR (stats[winID].winStreak >= 2 AND mood = 2) Then
+        stats[winID].eliminated <- False
+        Enqueue(lg, roundWinner^)
+        Write(">>> Player ", roundWinner^.name, " promoted to LEGENDS (LG)!\n")
+        winner.number <- -1 
+    Else If mood = 2 Then
+        Write("Strategy 2 Rule: Winner ", roundWinner^.name, " moves to F1 Queue.\n")
+        destQ <- GetF1(s)
+        Enqueue(destQ^, roundWinner^)
+        winner.number <- -1
+    Else If stats[winID].winStreak >= 3 AND mood = 1 Then
+        Write(roundWinner^.name, " reached 3 win streak! Moving to Priority Queue (F1).\n")
+        destQ <- GetF1(s)
+        Enqueue(destQ^, roundWinner^)
+        winner.number <- -1
+    End If
+
+    stats[loseID].numberOfLoses <- stats[loseID].numberOfLoses + 1
+    stats[loseID].loseStreak <- stats[loseID].loseStreak + 1
+    stats[loseID].winStreak <- 0
+
+    If stats[loseID].numberOfLoses >= 5 OR (stats[loseID].numberOfLoses >= 2 AND mood = 2) Then
+        stats[loseID].eliminated <- True
+        Write(">>> PLAYER ", roundLoser^.name, " IS ELIMINATED! Sent to LP.\n")
+        Enqueue(lp, roundLoser^)
+    Else
+        If stats[loseID].loseStreak >= 3 AND mood = 1 Then
+            destQ <- GetF3(s)
+            Write("Player ", roundLoser^.name, " sent to Low Priority (F3).\n")
+        Else
+            destQ <- GetF(s)
+            Write("Player ", roundLoser^.name, " return to Queue (F).\n")
+        End If
+        Enqueue(destQ^, roundLoser^)
+    End If
+
+    PrintAllQueues(s, lp, lg)
+End Procedure
+
+Procedure AddPlayer(name : string, age : integer, qPtr : ^queue, i : integer, players : ^player, states : ^playerStates)
+    players[i].name <- name
+    players[i].age <- age
+    players[i].number <- i + 1
+    
+    states[i].numberOfwins <- 0
+    states[i].winStreak <- 0
+    states[i].numberOfLoses <- 0
+    states[i].loseStreak <- 0
+    states[i].eliminated <- False
+    
+    Enqueue(qPtr^, players[i])
+End Procedure
+
+
+Begin // Main
+    Var states : ^playerStates
+    Var players : ^player
+    AllocateArray(states, 6)
+    AllocateArray(players, 6)
+
+    Var s : stack
+    Var lp, lg : queue
+    
+    InitQueue(lp)
+    InitQueue(lg)
+    InitStack(s)
+
+    Var initialQ : ^queue
+    initialQ <- GetF(s)
+
+    AddPlayer("Haroun", 20, initialQ, 0, players, states)
+    AddPlayer("Ayoub", 19, initialQ, 1, players, states)
+    AddPlayer("Raaouf", 23, initialQ, 2, players, states)
+    AddPlayer("Mohamed", 15, initialQ, 3, players, states)
+    AddPlayer("Amir", 62, initialQ, 4, players, states)
+    AddPlayer("Samir", 45, initialQ, 5, players, states)
+
+    Write("--- Players Initialized ---\n")
+    For i <- 0 To 5 Do
+        Write("Player ", i+1, ": ", players[i].name, ", Age: ", players[i].age, "\n")
+    End For
+
+    Var currentWinner : player
+    currentWinner.number <- -1     
+    Var round : integer <- 1
+    Var playersLeft : integer <- 6
+    Var n : integer <- 6
+
+    While playersLeft > 1 AND round < 100 Do
+        
+        GameRound(s, lp, lg, currentWinner, round, states, n)
+
+        If currentWinner.number = -99 Then 
+            Break
+        End If
+
+
+        playersLeft <- 0
+        For i <- 0 To 5 Do
+            If NOT states[i].eliminated Then
+                playersLeft <- playersLeft + 1
+            End If
+        End For
+        
+        round <- round + 1
+    End While
+
+    Write("\n\n################ GAME OVER ################\n")
+    Write("Remaining Players / Winners:\n")
+    
+    For i <- 0 To 5 Do
+        If NOT states[i].eliminated Then
+            Write("- ", players[i].name, " (Wins: ", states[i].numberOfwins, ")\n")
+        End If
+    End For
+
+    Free(states)
+    Free(players)
+End
